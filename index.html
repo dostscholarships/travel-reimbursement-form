@@ -2813,4 +2813,144 @@
 
 </script>
 
+<script>
+/* ===== Autosave: keeps everything after a refresh (saved in this browser) ===== */
+(function () {
+  const KEY_F = 'travelReimb.v1.fields';
+  const KEY_I = 'travelReimb.v1.images';
+  let imagesReady = false, timer = null;
+
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  };
+
+  const FORMS = ['#transpoForm', '#compForm'];
+  const fieldsOf = (form) => Array.from(document.querySelector(form).querySelectorAll('input, textarea'))
+    .filter((el) => el.type !== 'hidden' && el.type !== 'file' && !el.readOnly);
+  const ddText = (id) => document.querySelector('#' + id + ' .dd-text').textContent;
+  const explain = document.getElementById('explain');
+  const convBtn = document.getElementById('convBtn');
+
+  function saveFields() {
+    const state = {
+      tab: document.getElementById('wrapComp').hidden ? 'travel' : 'comp',
+      forms: FORMS.map((f) => fieldsOf(f).map((el) => el.type === 'checkbox' ? el.checked : el.value)),
+      extraRows: document.querySelectorAll('#paperComp .oth-row').length,
+      degree: ddText('degreeDD'),
+      currency: ddText('currencyDD'),
+      convOpen: convBtn.getAttribute('aria-expanded') === 'true',
+      explain: explain.innerHTML,
+      explainLs: explain.dataset.ls || '',
+      fontSize: parseInt(document.getElementById('fsVal').textContent, 10) || 13
+    };
+    store.set(KEY_F, state);
+  }
+
+  function saveImages() {
+    const list = [];
+    ['paperTravel', 'paperComp'].forEach((id, sheet) => {
+      document.querySelectorAll('#' + id + ' .floating-img-wrapper').forEach((w) => {
+        const img = w.querySelector('.img-clip img');
+        if (!img) return;
+        list.push({
+          sheet, src: img.src,
+          left: w.style.left, top: w.style.top, width: w.style.width, height: w.style.height,
+          crop: w._crop || { l: 0, r: 0, t: 0, b: 0 }, rot: w.dataset.rot || '0'
+        });
+      });
+    });
+    store.set(KEY_I, list);
+  }
+
+  function save() {
+    saveFields();
+    if (imagesReady) saveImages();
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(save, 350); }
+
+  function restoreDropdown(id, text) {
+    if (!text) return;
+    const dd = document.getElementById(id);
+    const btn = dd.querySelector('.dd-btn');
+    btn.click();
+    const opt = Array.from(dd.querySelectorAll('.dd-opt')).find((o) => o.firstElementChild.textContent === text);
+    if (opt) opt.click(); else btn.click();
+  }
+
+  function restore() {
+    const s = store.get(KEY_F);
+    if (s) {
+      // 1) added deduction rows (so field positions line up)
+      for (let i = 0; i < (s.extraRows || 0); i++) {
+        const adds = document.querySelectorAll('#paperComp .cs-table tbody .row-add');
+        adds[adds.length - 1].click();
+      }
+      // 2) every input / checkbox / textarea
+      FORMS.forEach((f, fi) => {
+        const saved = (s.forms || [])[fi] || [];
+        fieldsOf(f).forEach((el, i) => {
+          if (i >= saved.length) return;
+          if (el.type === 'checkbox') { el.checked = !!saved[i]; return; }
+          el.value = saved[i];
+          if (el.matches('.inp-amt, #rcptAmt, #convFactor, .cs-ded, .oth-ta')) {
+            el.dispatchEvent(new Event('input', { bubbles: true }));   // refreshes totals and formatting
+          }
+        });
+      });
+      // 3) custom dropdowns, converter panel, explanation text, text size
+      restoreDropdown('degreeDD', s.degree);
+      restoreDropdown('currencyDD', s.currency);
+      if (s.convOpen) convBtn.click();
+      if (typeof s.explain === 'string') explain.innerHTML = s.explain;
+      if (s.explainLs) { explain.dataset.ls = s.explainLs; explain.style.lineHeight = s.explainLs; }
+      const up = document.getElementById('fsUp'), down = document.getElementById('fsDown');
+      for (let n = (s.fontSize || 13) - 13, k = Math.abs(n); k > 0; k--) (n > 0 ? up : down).click();
+      document.getElementById('rcptAmt').dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // 4) pictures and signatures
+    const imgs = store.get(KEY_I) || [];
+    let pending = imgs.length;
+    const done = () => { if (--pending <= 0) imagesReady = true; };
+    if (!pending) imagesReady = true;
+    const original = paper;
+    imgs.forEach((d) => {
+      paper = sheets[d.sheet] || sheets[0];
+      createMovableImage(d.src, 0, 0);
+      const w = paper.lastElementChild;
+      w.classList.remove('selected');
+      const img = w.querySelector('.img-clip img');
+      img.addEventListener('load', () => {
+        w.style.width = d.width; w.style.height = d.height;
+        w.style.left = d.left; w.style.top = d.top;
+        w._crop = d.crop; applyCrop(w);
+        w.dataset.rot = d.rot; w.style.setProperty('--rot', d.rot + 'deg');
+        done();
+      });
+      img.addEventListener('error', done);
+    });
+    paper = original;
+    setTimeout(() => { imagesReady = true; }, 4000);   // safety net
+
+    // 5) last open tab
+    if (s && s.tab === 'comp') showForm('comp');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    window.scrollTo(0, 0);
+    requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));   // re-fit and re-grow long text
+  }
+
+  // The Computation Sheet is hidden on load, so re-measure long deduction notes when it is opened
+  document.getElementById('tabComp').addEventListener('click', () => setTimeout(() => window.dispatchEvent(new Event('resize')), 0));
+
+  restore();
+
+  ['input', 'change', 'click', 'keyup', 'pointerup'].forEach((ev) => document.addEventListener(ev, schedule, true));
+  new MutationObserver(schedule).observe(document.querySelector('.workspace'),
+    { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style', 'data-rot'] });
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+})();
+</script>
+  
 </body>
