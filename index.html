@@ -1086,6 +1086,18 @@
     .cs-table tfoot tr:nth-child(2) td { border-bottom: none; }
     .cs-table tr.net td { border-top: 2px solid var(--line-black); border-bottom: 3px double var(--line-black); }
   }
+
+  /* repeating science tile, screen only */
+@media screen {
+  body {
+    background-image:
+      url("data:image/svg+xml;charset=utf-8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><g fill='none' stroke='%23004466' stroke-opacity='.16' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><ellipse cx='50' cy='50' rx='28' ry='10'/><ellipse cx='50' cy='50' rx='28' ry='10' transform='rotate(60 50 50)'/><ellipse cx='50' cy='50' rx='28' ry='10' transform='rotate(120 50 50)'/><circle cx='50' cy='50' r='3'/><path d='M160 22h20M164 22v18l-16 28a5 5 0 0 0 4 8h36a5 5 0 0 0 4-8l-16-28V22M155 56h30'/><path d='M35 130c0 25 30 25 30 50s-30 25-30 50M65 130c0 25-30 25-30 50s30 25 30 50M39 142h22M39 168h22M39 192h22M39 218h22'/><path d='M170 140l22 13v26l-22 13-22-13v-26zM192 179l16 10M148 153l-16-10'/><circle cx='211' cy='191' r='4'/><circle cx='129' cy='141' r='4'/></g><g fill='%23004466' fill-opacity='.16' font-family='Georgia,serif' font-size='16' font-weight='bold'><text x='88' y='110'>E = mc²</text><text x='190' y='112'>H₂O</text><text x='110' y='32'>π</text><text x='105' y='225'>λ = h/p</text></g></svg>"),
+      linear-gradient(180deg, #e6ebf1 0%, #d3dbe4 100%);
+    background-size: 240px 240px, auto;
+    background-attachment: fixed;
+  }
+}
+  
 </style>
 <style id="pageStyle">@page { size: A4 landscape; margin: 0.3in 0.5in; }</style>
 </head>
